@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Chat Copilot",
+  "version": "0.1.0",
+  "description": "Trợ lý AI gợi ý và hỗ trợ trả lời chat cá nhân trên Messenger Web và Zalo Web thông qua server cục bộ.",
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://127.0.0.1:3847/*",
+    "http://localhost/*",
+    "http://localhost:3847/*",
+    "https://www.messenger.com/*",
+    "https://www.facebook.com/*",
+    "https://chat.zalo.me/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Mở Chat Copilot"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.messenger.com/*",
+        "https://www.facebook.com/*",
+        "https://chat.zalo.me/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

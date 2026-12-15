@@ -1,0 +1,12 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/dom-utils" },
+    { "path": "packages/llm-router" },
+    { "path": "packages/adapters/mock-chat" },
+    { "path": "packages/adapters/messenger-web" },
+    { "path": "packages/adapters/zalo-web" },
+    { "path": "apps/server" }
+  ]
+}

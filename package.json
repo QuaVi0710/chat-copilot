@@ -1,0 +1,24 @@
+{
+  "name": "chat-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-platform AI chat copilot monorepo for personal accounts via Chrome Extension MV3 and local server",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -b && pnpm --filter @chat-copilot/extension build",
+    "release": "pnpm build && node scripts/build-release.mjs",
+    "typecheck": "tsc -b && tsc -p tsconfig.typecheck.json --noEmit && pnpm --filter @chat-copilot/extension typecheck",
+    "test": "vitest run",
+    "clean": "pnpm -r exec node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.2.4"
+  }
+}

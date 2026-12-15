@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@chat-copilot/core": ["packages/core/src/index.ts"],
+      "@chat-copilot/dom-utils": ["packages/dom-utils/src/index.ts"],
+      "@chat-copilot/llm-router": ["packages/llm-router/src/index.ts"],
+      "@chat-copilot/adapter-mock-chat": ["packages/adapters/mock-chat/src/index.ts"],
+      "@chat-copilot/adapter-messenger-web": [
+        "packages/adapters/messenger-web/src/index.ts"
+      ],
+      "@chat-copilot/adapter-zalo-web": [
+        "packages/adapters/zalo-web/src/index.ts"
+      ],
+      "@chat-copilot/server": ["apps/server/src/index.ts"]
+    }
+  },
+  "include": ["packages/**/*.ts", "apps/server/**/*.ts", "vitest.config.ts"]
+}

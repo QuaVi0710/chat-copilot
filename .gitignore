@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-release/
+apps/server/data/
+data/
+*.tsbuildinfo
+.env
+.env.*
+*.sqlite
+*.sqlite-*
+*.db
+.DS_Store
+coverage/
