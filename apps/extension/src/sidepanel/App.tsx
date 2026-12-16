@@ -1,10 +1,11 @@
 import { ReplyMode } from "@chat-copilot/core";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BridgeRequest,
   BridgeResult,
   ContactRecordResponse,
   ContentState,
+  GenerateProfileResponse,
   MaskedProvider,
   ProvidersResponse,
   RuntimeEventSchema,
@@ -16,6 +17,70 @@ const PRONOUN_PRESETS = [
   { label: "anh / em", self: "anh", peer: "em" },
   { label: "em / anh", self: "em", peer: "anh" },
   { label: "tôi / bạn", self: "tôi", peer: "bạn" },
+] as const;
+
+const PERSONA_PRESETS = [
+  {
+    label: "Người yêu",
+    selfPronoun: "anh",
+    peerPronoun: "em",
+    relationship: "người yêu",
+    tone: "ấm áp, tự nhiên, quan tâm nhẹ nhàng, ngắn gọn như nhắn tin thật",
+    customNotes:
+      "Nhắn ngắn 1-2 câu tự nhiên, thêm từ đệm nhẹ ('nè', 'nha'), tránh sến kiểu văn mẫu. Nếu đối phương giận, buồn hoặc hẹn lịch cụ thể chưa rõ thì đặt confidence < 0.6.",
+  },
+  {
+    label: "Bạn thân",
+    selfPronoun: "tao",
+    peerPronoun: "mày",
+    relationship: "bạn thân",
+    tone: "thoải mái, hài hước, ngắn gọn, tự nhiên",
+    customNotes:
+      "Nhắn kiểu bạn bè thân thiết, bắt nhịp teencode tự nhiên, không khách sáo hay giải thích dài dòng.",
+  },
+  {
+    label: "Sếp / PM",
+    selfPronoun: "em",
+    peerPronoun: "anh",
+    relationship: "sếp / quản lý",
+    tone: "lịch sự, ngắn gọn, đúng trọng tâm, chuyên nghiệp",
+    customNotes:
+      "Dùng dạ/vâng tự nhiên khi xác nhận công việc. Không tự hứa deadline hoặc cam kết kỹ thuật nếu lịch sử chat chưa xác nhận.",
+  },
+  {
+    label: "Đồng nghiệp",
+    selfPronoun: "mình",
+    peerPronoun: "bạn",
+    relationship: "đồng nghiệp",
+    tone: "thân thiện, rõ ràng, ngắn gọn, hợp tác",
+    customNotes: "Trả lời thẳng vào vấn đề công việc, lịch sự nhưng không quá cứng nhắc.",
+  },
+  {
+    label: "Khách hàng",
+    selfPronoun: "em",
+    peerPronoun: "anh/chị",
+    relationship: "khách hàng",
+    tone: "tận tâm, lịch sự, rõ ràng, dễ hiểu",
+    customNotes:
+      "Không tự báo giá, cam kết khuyến mãi hoặc xác nhận giao hàng nếu không có thông tin trong lịch sử chat.",
+  },
+  {
+    label: "Khịa 7 Tạ 🐐",
+    selfPronoun: "tao",
+    peerPronoun: "bạn",
+    relationship: "fan CR7 / đối thủ gáy khét",
+    tone: "troll hài hước, khịa nhẹ kiểu bóng đá, tự tin SIUUU, ngắn gọn",
+    customNotes:
+      "Cà khịa duyên dáng kiểu anh Bảy 7 tạ / tap-in / penalty nhưng vẫn vui vẻ thân thiện, dùng 1-2 câu ngắn gọn, không xúc phạm nặng nề.",
+  },
+  {
+    label: "Người thân",
+    selfPronoun: "con",
+    peerPronoun: "mẹ",
+    relationship: "gia đình",
+    tone: "lễ phép, ấm áp, gần gũi, ngắn gọn",
+    customNotes: "Dùng dạ/vâng lễ phép, trả lời rõ ràng để người thân yên tâm.",
+  },
 ] as const;
 
 const TONE_PRESETS = [
@@ -71,7 +136,13 @@ export function App(): React.ReactElement {
   const [editDefaultModel, setEditDefaultModel] = useState("");
   const [editApiKey, setEditApiKey] = useState("");
 
-  const [busy, setBusy] = useState(false);
+  const [loadingAction, setLoadingAction] = useState<{
+    key: string;
+    label: string;
+  } | null>(null);
+  const busy = loadingAction !== null;
+  const [aiProfilePrompt, setAiProfilePrompt] = useState("");
+  const loadedThreadKeyRef = useRef<string | null>(null);
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(
     null,
   );
@@ -106,7 +177,10 @@ export function App(): React.ReactElement {
   }, []);
 
   const handleDiscoverModels = async () => {
-    setBusy(true);
+    setLoadingAction({
+      key: "discover",
+      label: "Anh Bảy đang dò danh sách model...",
+    });
     setNotice(null);
     try {
       const res = await sendBridge<ProvidersResponse>({
@@ -144,7 +218,7 @@ export function App(): React.ReactElement {
         text: err instanceof Error ? err.message : "Không quét được danh sách model",
       });
     } finally {
-      setBusy(false);
+      setLoadingAction(null);
     }
   };
 
@@ -168,9 +242,15 @@ export function App(): React.ReactElement {
     [],
   );
 
-  const refreshAll = useCallback(async () => {
-    setBusy(true);
-    setNotice(null);
+  const refreshAll = useCallback(
+    async (forceReloadContact = true, silent = false) => {
+      if (!silent) {
+        setLoadingAction({
+          key: "refresh",
+          label: "Đang khởi động & bắt sóng 127.0.0.1...",
+        });
+      }
+      setNotice(null);
     try {
       await sendBridge({ type: "COPILOT_GET_HEALTH" });
       setServerOnline(true);
@@ -188,28 +268,41 @@ export function App(): React.ReactElement {
         type: "COPILOT_GET_ACTIVE_TAB_STATE",
       });
       setTabState(state);
+      const nextThreadKey = state.activeThread
+        ? `${state.activeThread.platform}:${state.activeThread.threadId}`
+        : null;
+      const threadChanged = nextThreadKey !== loadedThreadKeyRef.current;
+
       if (state.latestSuggestion) {
         setSuggestion(state.latestSuggestion);
         setDraftText(state.latestSuggestion.decision.replyText);
-      } else {
+      } else if (threadChanged || forceReloadContact) {
         setSuggestion(null);
         setDraftText("");
       }
-      if (state.activeThread) {
+
+      if (state.activeThread && (forceReloadContact || threadChanged)) {
+        loadedThreadKeyRef.current = nextThreadKey;
         await loadContactForThread(
           state.activeThread.platform,
           state.activeThread.threadId,
         );
+      } else if (!state.activeThread) {
+        loadedThreadKeyRef.current = null;
       }
     } catch (err) {
       setNotice({
         kind: "error",
         text: err instanceof Error ? err.message : "Không đọc được trạng thái tab hiện tại",
       });
-    } finally {
-      setBusy(false);
-    }
-  }, [loadContactForThread, loadProviders]);
+      } finally {
+        if (!silent) {
+          setLoadingAction(null);
+        }
+      }
+    },
+    [loadContactForThread, loadProviders],
+  );
 
   useEffect(() => {
     void refreshAll();
@@ -220,7 +313,7 @@ export function App(): React.ReactElement {
       return;
     }
     const timer = window.setInterval(() => {
-      void refreshAll();
+      void refreshAll(true, true);
     }, 3000);
     return () => {
       window.clearInterval(timer);
@@ -252,7 +345,7 @@ export function App(): React.ReactElement {
       changeInfo: chrome.tabs.TabChangeInfo,
     ) => {
       if (changeInfo.status === "complete" || changeInfo.url) {
-        void refreshAll();
+        void refreshAll(false);
       }
     };
     chrome.tabs?.onActivated?.addListener(onTabActivated);
@@ -314,7 +407,10 @@ export function App(): React.ReactElement {
     autoWhitelisted?: boolean;
   }) => {
     if (!tabState?.activeThread) return;
-    setBusy(true);
+    setLoadingAction({
+      key: "save-contact",
+      label: "Đang lưu chiến thuật vào hồ sơ...",
+    });
     setNotice(null);
     try {
       const updated = await sendBridge<ContactRecordResponse>({
@@ -343,12 +439,15 @@ export function App(): React.ReactElement {
         text: err instanceof Error ? err.message : "Lưu cấu hình thất bại",
       });
     } finally {
-      setBusy(false);
+      setLoadingAction(null);
     }
   };
 
   const handleGenerateSuggestion = async () => {
-    setBusy(true);
+    setLoadingAction({
+      key: "suggest",
+      label: "Anh Bảy đang gồng mình nghĩ câu trả lời... SIUUU!",
+    });
     setNotice(null);
     try {
       const res = await sendBridge<SuggestReplyResponse>({
@@ -374,13 +473,16 @@ export function App(): React.ReactElement {
         text: err instanceof Error ? err.message : "Không tạo được gợi ý",
       });
     } finally {
-      setBusy(false);
+      setLoadingAction(null);
     }
   };
 
   const handleInsertDraft = async () => {
     if (!draftText.trim()) return;
-    setBusy(true);
+    setLoadingAction({
+      key: "insert",
+      label: "Đang chuyền bóng vào ô chat...",
+    });
     setNotice(null);
     try {
       await sendBridge({
@@ -395,13 +497,16 @@ export function App(): React.ReactElement {
         text: err instanceof Error ? err.message : "Không chèn được vào ô chat",
       });
     } finally {
-      setBusy(false);
+      setLoadingAction(null);
     }
   };
 
   const handleSendMessage = async () => {
     if (!draftText.trim()) return;
-    setBusy(true);
+    setLoadingAction({
+      key: "send",
+      label: "Đang sút thẳng vào khung thành... SIUUU!",
+    });
     setNotice(null);
     try {
       await sendBridge({
@@ -416,13 +521,55 @@ export function App(): React.ReactElement {
         text: err instanceof Error ? err.message : "Không gửi được tin nhắn",
       });
     } finally {
-      setBusy(false);
+      setLoadingAction(null);
+    }
+  };
+
+  const handleGenerateProfile = async () => {
+    if (!aiProfilePrompt.trim()) return;
+    setLoadingAction({
+      key: "gen-profile",
+      label: "HLV AI đang đọc chiến thuật đối thủ...",
+    });
+    setNotice(null);
+    try {
+      const res = await sendBridge<GenerateProfileResponse>({
+        type: "COPILOT_GENERATE_PROFILE",
+        description: aiProfilePrompt.trim(),
+        threadTitle: tabState?.activeThread?.threadTitle,
+        override:
+          preferredProvider || preferredModel
+            ? {
+                providerId: preferredProvider || undefined,
+                modelId: preferredModel || undefined,
+              }
+            : undefined,
+      });
+      setSelfPronoun(res.profile.selfPronoun);
+      setPeerPronoun(res.profile.peerPronoun);
+      setRelationship(res.profile.relationship);
+      setTone(res.profile.tone);
+      setCustomNotes(res.profile.customNotes);
+      setNotice({
+        kind: "info",
+        text: "AI đã điền sẵn cấu hình. Hãy kiểm tra lại rồi bấm 'Lưu hồ sơ liên hệ'.",
+      });
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Không tạo được cấu hình bằng AI",
+      });
+    } finally {
+      setLoadingAction(null);
     }
   };
 
   const handleSaveGlobalAndProvider = async () => {
     if (!selectedEditProvider) return;
-    setBusy(true);
+    setLoadingAction({
+      key: "save-llm",
+      label: "Đang lưu cấu hình LLM vào 127.0.0.1...",
+    });
     setNotice(null);
     try {
       const updated = await sendBridge<ProvidersResponse>({
@@ -457,24 +604,31 @@ export function App(): React.ReactElement {
         text: err instanceof Error ? err.message : "Không lưu được cài đặt LLM",
       });
     } finally {
-      setBusy(false);
+      setLoadingAction(null);
     }
   };
 
   return (
     <div className="app">
-      <div className="card">
+      <div className="card brand-card">
         <div className="header">
-          <div className="title-block">
-            <h1>Chat Copilot</h1>
-            <p>
-              {tabState?.activeThread
-                ? `${tabState.activeThread.threadTitle} (${tabState.platformId})`
-                : "Mở Messenger Web hoặc Zalo Web để bắt đầu"}
-            </p>
+          <div className="brand-row">
+            <img
+              src="/icons/icon-128.png"
+              alt="Chat 7 Tạ"
+              className="brand-avatar"
+            />
+            <div className="title-block">
+              <h1>Chat 7 Tạ</h1>
+              <p>
+                {tabState?.activeThread
+                  ? `${tabState.activeThread.threadTitle} (${tabState.platformId})`
+                  : "Mở Messenger Web hoặc Zalo Web để ra sân"}
+              </p>
+            </div>
           </div>
           <span className={`badge ${serverOnline ? "badge-ok" : "badge-err"}`}>
-            {serverOnline ? "127.0.0.1 Online" : "Server Offline"}
+            {serverOnline ? "127.0.0.1 Đá chính" : "Đang dự bị"}
           </span>
         </div>
 
@@ -484,7 +638,7 @@ export function App(): React.ReactElement {
             className={`tab-btn ${activeTab === "chat" ? "active" : ""}`}
             onClick={() => setActiveTab("chat")}
           >
-            Trợ lý cuộc trò chuyện
+            Trợ lý sân cỏ
           </button>
           <button
             type="button"
@@ -494,6 +648,13 @@ export function App(): React.ReactElement {
             Provider & Model
           </button>
         </div>
+
+        {loadingAction && (
+          <div className="loading-bar" role="status" aria-live="polite">
+            <span className="spinner" />
+            <span>{loadingAction.label}</span>
+          </div>
+        )}
 
         {notice && (
           <div
@@ -541,7 +702,14 @@ export function App(): React.ReactElement {
                 onClick={() => void refreshAll()}
                 disabled={busy}
               >
-                Làm mới
+                {loadingAction?.key === "refresh" ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Đang tải...</span>
+                  </>
+                ) : (
+                  "Làm mới"
+                )}
               </button>
             </div>
 
@@ -604,7 +772,7 @@ export function App(): React.ReactElement {
               rows={4}
               value={draftText}
               onChange={(e) => setDraftText(e.target.value)}
-              placeholder="Nhấn 'Tạo gợi ý' hoặc chờ tin nhắn mới đến..."
+              placeholder="Bấm 'SIUUU! Tạo gợi ý' hoặc chờ tin nhắn mới đến..."
             />
 
             {suggestion && (
@@ -614,6 +782,30 @@ export function App(): React.ReactElement {
               </p>
             )}
 
+            {suggestion?.decision.alternatives &&
+              suggestion.decision.alternatives.length > 0 && (
+                <div className="field">
+                  <span className="hint">Phương án khác (bấm để chọn):</span>
+                  <div className="chip-row">
+                    {[
+                      suggestion.decision.replyText,
+                      ...suggestion.decision.alternatives,
+                    ]
+                      .filter((t, i, arr) => t.trim().length > 0 && arr.indexOf(t) === i)
+                      .map((alt) => (
+                        <button
+                          key={alt}
+                          type="button"
+                          className={`chip ${draftText === alt ? "active" : ""}`}
+                          onClick={() => setDraftText(alt)}
+                        >
+                          {alt.length > 42 ? `${alt.slice(0, 42)}…` : alt}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+
             <div className="btn-row">
               <button
                 type="button"
@@ -621,7 +813,14 @@ export function App(): React.ReactElement {
                 disabled={busy || !tabState?.activeThread || !serverOnline}
                 onClick={() => void handleGenerateSuggestion()}
               >
-                Tạo gợi ý
+                {loadingAction?.key === "suggest" ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Đang nghĩ...</span>
+                  </>
+                ) : (
+                  "SIUUU! Tạo gợi ý"
+                )}
               </button>
               <button
                 type="button"
@@ -629,7 +828,14 @@ export function App(): React.ReactElement {
                 disabled={busy || !tabState?.activeThread || !draftText.trim()}
                 onClick={() => void handleInsertDraft()}
               >
-                Chèn vào ô chat
+                {loadingAction?.key === "insert" ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Đang chuyền...</span>
+                  </>
+                ) : (
+                  "Chuyền vào ô chat"
+                )}
               </button>
               <button
                 type="button"
@@ -637,13 +843,71 @@ export function App(): React.ReactElement {
                 disabled={busy || !tabState?.activeThread || !draftText.trim()}
                 onClick={() => void handleSendMessage()}
               >
-                Gửi
+                {loadingAction?.key === "send" ? (
+                  <>
+                    <span className="spinner" />
+                    <span>Đang sút...</span>
+                  </>
+                ) : (
+                  "Sút luôn (Gửi)"
+                )}
               </button>
             </div>
           </div>
 
           <div className="card">
             <p className="section-title">Xưng hô, giọng điệu & model riêng</p>
+
+            <div className="field">
+              <label>Mẫu nhanh theo mối quan hệ</label>
+              <div className="chip-row">
+                {PERSONA_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className={`chip ${relationship === preset.relationship ? "active" : ""}`}
+                    onClick={() => {
+                      setSelfPronoun(preset.selfPronoun);
+                      setPeerPronoun(preset.peerPronoun);
+                      setRelationship(preset.relationship);
+                      setTone(preset.tone);
+                      setCustomNotes(preset.customNotes);
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="ai-profile-prompt">Hoặc mô tả để AI tự cấu hình</label>
+              <div className="btn-row">
+                <input
+                  id="ai-profile-prompt"
+                  type="text"
+                  style={{ flex: 1 }}
+                  value={aiProfilePrompt}
+                  onChange={(e) => setAiProfilePrompt(e.target.value)}
+                  placeholder="VD: người yêu mới quen, xưng anh gọi bé, vui vẻ ngắn gọn"
+                />
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  disabled={busy || !serverOnline || aiProfilePrompt.trim().length < 3}
+                  onClick={() => void handleGenerateProfile()}
+                >
+                  {loadingAction?.key === "gen-profile" ? (
+                    <>
+                      <span className="spinner" />
+                      <span>Đang phân tích...</span>
+                    </>
+                  ) : (
+                    "AI tự điền"
+                  )}
+                </button>
+              </div>
+            </div>
 
             <div className="chip-row">
               {PRONOUN_PRESETS.map((preset) => {
@@ -790,7 +1054,14 @@ export function App(): React.ReactElement {
               disabled={busy || !tabState?.activeThread || !serverOnline}
               onClick={() => void handleSaveContact()}
             >
-              Lưu hồ sơ liên hệ
+              {loadingAction?.key === "save-contact" ? (
+                <>
+                  <span className="spinner" />
+                  <span>Đang lưu...</span>
+                </>
+              ) : (
+                "Lưu hồ sơ liên hệ"
+              )}
             </button>
           </div>
         </>
@@ -804,7 +1075,14 @@ export function App(): React.ReactElement {
               disabled={busy || !serverOnline}
               onClick={() => void handleDiscoverModels()}
             >
-              Quét danh sách model
+              {loadingAction?.key === "discover" ? (
+                <>
+                  <span className="spinner" />
+                  <span>Đang quét...</span>
+                </>
+              ) : (
+                "Quét danh sách model"
+              )}
             </button>
           </div>
 
@@ -939,7 +1217,14 @@ export function App(): React.ReactElement {
             disabled={busy || !serverOnline}
             onClick={() => void handleSaveGlobalAndProvider()}
           >
-            Lưu cài đặt LLM
+            {loadingAction?.key === "save-llm" ? (
+              <>
+                <span className="spinner" />
+                <span>Đang lưu...</span>
+              </>
+            ) : (
+              "Lưu cài đặt LLM"
+            )}
           </button>
         </div>
       )}

@@ -52,7 +52,7 @@ function seedDefaultsIfEmpty(db: DatabaseSync): void {
       `INSERT INTO llm_global_settings (
         id, default_provider_id, default_model_id, temperature, max_tokens, updated_at
       ) VALUES (1, ?, ?, ?, ?, ?)`,
-    ).run("gemini", "gemini-3.8-flash", 0.4, 512, now);
+    ).run("gemini", "gemini-3.8-flash", 0.4, 1024, now);
   }
 
   const providerCountRow = db

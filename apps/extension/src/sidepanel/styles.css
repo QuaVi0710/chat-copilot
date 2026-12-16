@@ -1,20 +1,21 @@
 :root {
   color-scheme: light;
-  --bg: #f5f7fb;
+  --bg: #faf7f2;
   --surface: #ffffff;
-  --surface-muted: #f0f3f9;
-  --border: #dde3ee;
-  --text: #151b26;
-  --text-muted: #5a6578;
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
+  --surface-muted: #f4efe6;
+  --border: #e5dccb;
+  --text: #1c1917;
+  --text-muted: #6b6257;
+  --primary: #d97706;
+  --primary-hover: #b45309;
+  --dark-accent: #18181b;
   --success: #15803d;
   --success-bg: #dcfce7;
   --warn: #b45309;
   --warn-bg: #fef3c7;
   --danger: #b91c1c;
   --danger-bg: #fee2e2;
-  --radius: 10px;
+  --radius: 12px;
 }
 
 * {
@@ -46,6 +47,34 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.04);
+}
+
+.brand-card {
+  background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+  color: #fafaf9;
+  border-color: #3f3f46;
+}
+
+.brand-card .title-block p {
+  color: #d6d3d1;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #f59e0b;
+  flex-shrink: 0;
+  background: #27272a;
 }
 
 .header {
@@ -55,31 +84,44 @@ body {
   gap: 8px;
 }
 
+.title-block {
+  min-width: 0;
+}
+
 .title-block h1 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .title-block p {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
 .badge-ok {
-  background: var(--success-bg);
-  color: var(--success);
+  background: #14532d;
+  color: #86efac;
+  border: 1px solid #166534;
 }
 
 .badge-warn {
@@ -88,8 +130,9 @@ body {
 }
 
 .badge-err {
-  background: var(--danger-bg);
-  color: var(--danger);
+  background: #7f1d1d;
+  color: #fecaca;
+  border: 1px solid #991b1b;
 }
 
 .badge-neutral {
@@ -104,28 +147,60 @@ body {
 }
 
 .tab-btn {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-muted);
+  border: 1px solid #3f3f46;
+  background: #27272a;
+  color: #d4d4d8;
   border-radius: 8px;
   padding: 7px 10px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .tab-btn.active {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #ffffff;
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #18181b;
+  font-weight: 700;
+}
+
+.loading-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: spin 0.7s linear infinite;
 }
 
 .section-title {
   margin: 0;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 11.5px;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   color: var(--text-muted);
 }
 
@@ -165,7 +240,7 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid rgba(37, 99, 235, 0.25);
+  outline: 2px solid rgba(217, 119, 6, 0.25);
   border-color: var(--primary);
 }
 
@@ -218,13 +293,18 @@ textarea {
   padding: 3px 9px;
   font-size: 11.5px;
   cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.chip:hover {
+  border-color: var(--primary);
 }
 
 .chip.active {
-  background: #dbeafe;
-  border-color: #93c5fd;
-  color: #1e40af;
-  font-weight: 600;
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+  font-weight: 700;
 }
 
 .btn-row {
@@ -245,7 +325,8 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
+  transition: background 0.12s ease, opacity 0.12s ease;
 }
 
 .btn:disabled {
@@ -298,9 +379,9 @@ textarea {
 }
 
 .status-info {
-  background: #eff6ff;
-  color: #1e40af;
-  border: 1px solid #bfdbfe;
+  background: #fffbeb;
+  color: #78350f;
+  border: 1px solid #fde68a;
 }
 
 .status-error {

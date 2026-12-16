@@ -4,6 +4,7 @@ import Fastify, { FastifyInstance } from "fastify";
 import { ZodError } from "zod";
 import {
   ContactRouteParamsSchema,
+  GenerateProfileBodySchema,
   ListLogsQuerySchema,
   ListProvidersQuerySchema,
   SuggestReplyBodySchema,
@@ -154,6 +155,11 @@ export function createServerApp(options: CreateServerAppOptions): ServerAppConte
     const params = ContactRouteParamsSchema.parse(request.params);
     const body = UpdateContactBodySchema.parse(request.body ?? {});
     return runtime.upsertContact(params.platform, params.threadId, body);
+  });
+
+  app.post("/api/contacts/generate-profile", async (request) => {
+    const body = GenerateProfileBodySchema.parse(request.body);
+    return runtime.generateContactProfile(body);
   });
 
   app.post("/api/replies/suggest", async (request) => {

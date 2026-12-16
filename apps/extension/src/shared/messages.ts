@@ -163,6 +163,22 @@ export const ContentStateSchema = z.object({
 });
 export type ContentState = z.infer<typeof ContentStateSchema>;
 
+export const GenerateProfileResponseSchema = z.object({
+  profile: z.object({
+    selfPronoun: z.string(),
+    peerPronoun: z.string(),
+    relationship: z.string(),
+    tone: z.string(),
+    customNotes: z.string(),
+  }),
+  route: z.object({
+    providerId: z.string(),
+    modelId: z.string(),
+    routeSource: z.enum(["override", "contact", "global"]),
+  }),
+});
+export type GenerateProfileResponse = z.infer<typeof GenerateProfileResponseSchema>;
+
 export const BridgeRequestSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("COPILOT_GET_HEALTH") }),
   z.object({
@@ -183,6 +199,12 @@ export const BridgeRequestSchema = z.discriminatedUnion("type", [
     platform: PlatformIdSchema,
     threadId: z.string().trim().min(1),
     payload: ContactUpdatePayloadSchema,
+  }),
+  z.object({
+    type: z.literal("COPILOT_GENERATE_PROFILE"),
+    description: z.string().trim().min(3).max(1000),
+    threadTitle: z.string().optional(),
+    override: ModelOverrideInputSchema.optional(),
   }),
   z.object({
     type: z.literal("COPILOT_SUGGEST_REPLY"),

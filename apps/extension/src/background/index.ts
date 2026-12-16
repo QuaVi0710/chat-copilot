@@ -79,6 +79,16 @@ async function handleBridgeRequest(request: BridgeRequest): Promise<BridgeResult
         ),
       };
 
+    case "COPILOT_GENERATE_PROFILE":
+      return {
+        ok: true,
+        data: await client.generateContactProfile({
+          description: request.description,
+          threadTitle: request.threadTitle,
+          override: request.override,
+        }),
+      };
+
     case "COPILOT_SUGGEST_REPLY":
       return {
         ok: true,

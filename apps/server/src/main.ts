@@ -25,9 +25,20 @@ async function main(): Promise<void> {
   process.on("SIGINT", () => void shutdown());
   process.on("SIGTERM", () => void shutdown());
 
-  await app.listen({ host, port });
-  console.log(`Chat Copilot local server running at http://${host}:${port}`);
-  console.log(`SQLite database: ${dbPath}`);
+  try {
+    await app.listen({ host, port });
+    console.log(`Chat Copilot local server running at http://${host}:${port}`);
+    console.log(`SQLite database: ${dbPath}`);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "EADDRINUSE") {
+      console.error(
+        `Port ${port} is already in use. Chat Copilot server may already be running in another window.`,
+      );
+      process.exit(1);
+    }
+    throw error;
+  }
 }
 
 void main();

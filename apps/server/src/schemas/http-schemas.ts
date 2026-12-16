@@ -66,6 +66,20 @@ export const ListProvidersQuerySchema = z.object({
     .transform((v) => v === "true"),
 });
 
+export const GenerateProfileBodySchema = z.object({
+  description: z.string().trim().min(3, "Vui lòng mô tả ít nhất 3 ký tự").max(1000),
+  threadTitle: z.string().trim().max(120).optional(),
+  override: ModelOverrideSchema.optional(),
+});
+
+export const GeneratedProfileResultSchema = z.object({
+  selfPronoun: z.string().trim().min(1).max(32),
+  peerPronoun: z.string().trim().min(1).max(32),
+  relationship: z.string().trim().min(1).max(120),
+  tone: z.string().trim().min(1).max(120),
+  customNotes: z.string().max(2000).default(""),
+});
+
 export const ListLogsQuerySchema = z.object({
   platform: PlatformIdSchema.optional(),
   threadId: z.string().trim().min(1).optional(),

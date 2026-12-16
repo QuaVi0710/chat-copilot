@@ -30,7 +30,10 @@ import {
   MaskedProviderView,
   SettingsRepository,
 } from "../db/settings-repository.js";
-import { UpdateLLMSettingsBodySchema } from "../schemas/http-schemas.js";
+import {
+  GeneratedProfileResultSchema,
+  UpdateLLMSettingsBodySchema,
+} from "../schemas/http-schemas.js";
 
 export class BadRequestError extends Error {
   constructor(message: string) {
@@ -359,6 +362,64 @@ export class CopilotRuntime {
     limit?: number;
   }): ReplyLogEntry[] {
     return this.logsRepo.listReplyLogs(filter);
+  }
+
+  async generateContactProfile(params: {
+    description: string;
+    threadTitle?: string;
+    override?: ModelOverride;
+  }): Promise<{
+    profile: z.infer<typeof GeneratedProfileResultSchema>;
+    route: { providerId: string; modelId: string; routeSource: RouteSource };
+  }> {
+    const prompt = {
+      systemPrompt: [
+        "Bạn là chuyên gia thiết kế cấu hình xưng hô và phong cách nhắn tin tiếng Việt tự nhiên.",
+        "Nhiệm vụ: Dựa vào mô tả ngắn của người dùng, hãy tạo hồ sơ liên hệ phù hợp nhất để AI nhắn tin giống người thật.",
+        "BẮT BUỘC trả về DUY NHẤT một JSON object khớp ReplyDecision:",
+        "{",
+        '  "shouldReply": true,',
+        '  "replyText": "<chuỗi JSON đã stringify chứa đúng 5 trường: selfPronoun, peerPronoun, relationship, tone, customNotes>",',
+        '  "confidence": 0.95,',
+        '  "reason": "Tạo cấu hình hồ sơ liên hệ theo mô tả người dùng"',
+        "}",
+        "Trong đó customNotes nên dài 1-3 câu tiếng Việt hướng dẫn cách nhắn ngắn gọn, tự nhiên, tránh văn phong AI và xử lý tình huống nhạy cảm.",
+      ].join("\n"),
+      userPrompt: [
+        params.threadTitle ? `Tên cuộc trò chuyện: ${params.threadTitle}` : "",
+        `Yêu cầu của người dùng: ${params.description}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    };
+
+    const result = await this.modelRouter.generateReply({
+      prompt,
+      override: params.override,
+      temperature: 0.3,
+      maxTokens: 700,
+    });
+
+    let parsedRaw: unknown;
+    try {
+      const cleaned = result.decision.replyText
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "");
+      parsedRaw = JSON.parse(cleaned);
+    } catch {
+      throw new BadRequestError("AI trả về cấu hình không đúng định dạng JSON, hãy thử lại.");
+    }
+
+    const profile = GeneratedProfileResultSchema.parse(parsedRaw);
+    return {
+      profile,
+      route: {
+        providerId: result.providerId,
+        modelId: result.modelId,
+        routeSource: result.routeSource,
+      },
+    };
   }
 
   close(): void {

@@ -5,6 +5,8 @@ import {
   ContactRecordResponseSchema,
   ContactUpdatePayload,
   DEFAULT_SERVER_URL,
+  GenerateProfileResponse,
+  GenerateProfileResponseSchema,
   HealthResponse,
   HealthResponseSchema,
   ModelOverrideInput,
@@ -98,6 +100,22 @@ export class ServerBridgeClient {
         body: JSON.stringify(payload),
       },
       ContactRecordResponseSchema,
+    );
+  }
+
+  generateContactProfile(params: {
+    description: string;
+    threadTitle?: string;
+    override?: ModelOverrideInput;
+  }): Promise<GenerateProfileResponse> {
+    return this.requestJson(
+      "/api/contacts/generate-profile",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params),
+      },
+      GenerateProfileResponseSchema,
     );
   }
 

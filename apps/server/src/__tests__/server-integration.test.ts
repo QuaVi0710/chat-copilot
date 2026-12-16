@@ -513,4 +513,80 @@ describe("apps/server REST API & SQLite integration", () => {
       resolveDefaultDbPath({}, "linux", "/home/alice"),
     ).toBe(join("/home/alice", ".local", "share", "chat-copilot", "chat-copilot.sqlite"));
   });
+
+  it("generates a validated ContactProfile from natural-language description via POST /api/contacts/generate-profile", async () => {
+    const { fetchFn } = createStubFetch(() => ({
+      json: {
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    shouldReply: true,
+                    replyText: JSON.stringify({
+                      selfPronoun: "anh",
+                      peerPronoun: "bé",
+                      relationship: "người yêu",
+                      tone: "ấm áp, vui vẻ, ngắn gọn",
+                      customNotes: "Nhắn tự nhiên 1-2 câu, tránh văn mẫu.",
+                    }),
+                    confidence: 0.95,
+                    reason: "Tạo cấu hình theo mô tả người dùng",
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }));
+
+    const { app } = createServerApp({ dbPath: ":memory:", fetchFn });
+    cleanups.push(() => app.close());
+
+    await app.inject({
+      method: "PUT",
+      url: "/api/settings/llm",
+      payload: {
+        globalSettings: {
+          defaultProviderId: "gemini",
+          defaultModelId: "gemini-3.8-flash",
+        },
+        providers: [
+          {
+            id: "gemini",
+            type: "gemini",
+            displayName: "Google Gemini",
+            baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+            apiKey: "AQ.test-key-1234",
+            requireApiKey: true,
+          },
+        ],
+      },
+    });
+
+    const genRes = await app.inject({
+      method: "POST",
+      url: "/api/contacts/generate-profile",
+      payload: {
+        description: "Người yêu mới quen, xưng anh gọi bé, nhắn ấm áp vui vẻ",
+        threadTitle: "Linh",
+      },
+    });
+
+    expect(genRes.statusCode).toBe(200);
+    expect(genRes.json()).toMatchObject({
+      profile: {
+        selfPronoun: "anh",
+        peerPronoun: "bé",
+        relationship: "người yêu",
+        tone: "ấm áp, vui vẻ, ngắn gọn",
+      },
+      route: {
+        providerId: "gemini",
+        modelId: "gemini-3.8-flash",
+      },
+    });
+  });
 });

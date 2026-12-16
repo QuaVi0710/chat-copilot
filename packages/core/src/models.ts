@@ -95,6 +95,7 @@ export const ReplyDecisionSchema = z
   .object({
     shouldReply: z.boolean(),
     replyText: z.string(),
+    alternatives: z.array(z.string().trim().min(1)).max(3).optional(),
     confidence: z.number().min(0).max(1),
     reason: z.string().trim().min(1, "reason is required"),
   })
